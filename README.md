@@ -102,6 +102,7 @@ Copy `.env.example` to `.env`. All variables are validated in `src/config/env.ts
 | `RESEND_API_KEY` | _(unset)_ | Resend API key |
 | `RESEND_FROM` | _(unset)_ | Default sender, e.g. `Acme <onboarding@resend.dev>` |
 | `RESEND_ENABLED` | enabled when key set | Set `false` to disable |
+| `CADDY_ALLOWED_DOMAINS` | _(unset)_ | Extra hostnames Caddy may get certificates for (`example.com,*.example.com`) |
 
 ## Project structure
 
@@ -175,6 +176,9 @@ curl http://localhost:3131/healthz
 curl -X POST http://localhost:3131/healthz/echo \
   -H "Content-Type: application/json" \
   -d '{"message":"hello"}'
+
+# Caddy on-demand TLS check: 200 if the hostname is in CADDY_ALLOWED_DOMAINS, else 403
+curl "http://localhost:3131/healthz/caddy/ask?domain=example.com"
 ```
 
 ### Authentication
@@ -378,6 +382,7 @@ Compose includes:
 | `kafka` | Confluent Kafka (KRaft) | `9094` (host) |
 | `otel` | otel-dev trace viewer (`bun run otel:view`) | `4318` |
 | `spotlight` | Sentry Spotlight UI | `8969` |
+| `caddy` | Reverse proxy, automatic HTTPS | `80`, `443` (or `CADDY_HTTP_PORT` / `CADDY_HTTPS_PORT`) |
 
 Health check hits `GET /healthz`. App waits for Kafka on startup.
 
@@ -389,7 +394,7 @@ bun run build:docker   # Linux x64 (for Docker)
 ./server               # or bun run start:prod
 ```
 
-**Deploy to a VM:** `.github/workflows/deploy.yml` tests the app, pushes the image to GHCR (`ghcr.io/<owner>/kavoru:<sha>`) and rolls it out over SSH on every push to `master`, with a `/healthz` check and automatic rollback. `docker-compose.deploy.yml` runs that image in production. Each service's defaults stay in its own `docker/<service>/.env`; a secret or variable with the same name on the GitHub `prod` environment (`JWT_SECRET`, `DATABASE_URL`, `POSTGRES_PASSWORD`, ...) overrides it on deploy. Setup (VM, secrets, variables): [docs/agents/deploy.md](docs/agents/deploy.md).
+**Deploy to a VM:** `.github/workflows/deploy.yml` tests the app, pushes the image to GHCR (`ghcr.io/<owner>/kavoru:<sha>`) and rolls it out over SSH on every push to `master`, with a `/healthz` check and automatic rollback. `docker-compose.deploy.yml` runs that image in production. Each service's defaults stay in its own `docker/<service>/.env`; a secret or variable with the same name on the GitHub `prod` environment (`JWT_SECRET`, `DATABASE_URL`, `POSTGRES_PASSWORD`, ...) overrides it on deploy. Caddy in front of the app serves HTTPS for `DOMAIN` (GitHub variable) and, on demand, for any hostname the app approves. Setup (VM, secrets, variables, DNS): [docs/agents/deploy.md](docs/agents/deploy.md).
 
 ---
 

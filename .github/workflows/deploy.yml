@@ -14,6 +14,7 @@ on:
       - "docker/app/**"
       - "docker/postgres/**"
       - "docker/redis/**"
+      - "docker/caddy/**"
       - "package.json"
       - "bun.lock"
       - "bunfig.toml"
@@ -267,6 +268,14 @@ jobs:
 
             if healthy; then
               echo "Deployed $IMAGE"
+              # Reverse proxy, when the project has one. It depends on the app, so it starts
+              # only now; `up` is a no-op when it already runs unchanged, and the reload
+              # applies Caddyfile edits from this release without dropping connections.
+              if compose config --services | grep -qx caddy; then
+                compose up -d --no-deps caddy
+                compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile \
+                  || echo "::warning::Caddy reload failed (see above); it keeps serving the previous Caddyfile."
+              fi
               docker image prune -f
               exit 0
             fi

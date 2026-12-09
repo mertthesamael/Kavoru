@@ -39,6 +39,10 @@ The deploy recreates only `app` (`--no-deps`), so it first starts the services t
 
 To change what starts, change the app's config in GitHub: set a URL variable to empty (`LLAMA_URL`, `OTEL_EXPORTER_OTLP_ENDPOINT`) or set `<SERVICE>_ENABLED` to `false`. With only the committed defaults, the app points at postgres, redis, kafka, llama and otel, so all of those start. Set the `DEPLOY_SERVICES` variable only to force an exact list.
 
+## Caddy (reverse proxy)
+
+Caddy depends on the app, so it is never part of the infra started before it. Once the new release passes `/healthz`, the deploy runs `compose up -d --no-deps caddy` (a no-op when it already runs unchanged) and `caddy reload`, so Caddyfile edits ship with the release. A failed reload keeps the previous config and does not fail the deploy; it shows as a warning on the run. Certificates live in the `caddy_data` volume; don't delete it, or Let's Encrypt rate limits may bite.
+
 ## One-time setup
 
 **VM**
@@ -46,6 +50,7 @@ To change what starts, change the app's config in GitHub: set a URL variable to 
 1. Install Docker Engine with the Compose plugin (v2.24+); the SSH user must be able to run `docker` (in the `docker` group).
 2. Clone the repository to the deploy path (default `/opt/kavoru`, or set `DEPLOY_PATH`). The workflow fetches with the run's token, so the clone itself can be anonymous for a public repo; for a private repo clone once with a deploy key or token.
 3. Nothing else: env overrides are written by the deploy. Keep Postgres and Redis ports closed with a firewall, since compose publishes them on the host.
+4. Caddy: open ports 80 and 443 (TCP, and UDP 443 for HTTP/3), point `DOMAIN`'s DNS at the VM, and set the `DOMAIN` variable. Close 3131 on the firewall once traffic goes through Caddy.
 
 **GitHub** (Settings → Environments → `prod`)
 
@@ -61,6 +66,8 @@ To change what starts, change the app's config in GitHub: set a URL variable to 
 | `JWT_SECRET` | secret | yes | Long random string |
 | `POSTGRES_PASSWORD` | secret | recommended | Overrides `docker/postgres/.env`. Set `DATABASE_URL` (secret) with the same password; optionally `POSTGRES_USER` / `POSTGRES_DB` |
 | `REDIS_PASSWORD` | secret | recommended | Used by both Redis and the app; optionally `REDIS_USERNAME` |
+| `DOMAIN` | variable | with Caddy | Hostname Caddy gets a certificate for up front (overrides `docker/caddy/.env`) |
+| `CADDY_ALLOWED_DOMAINS` | variable | no | Extra hostnames approved for on-demand certificates (`a.com,*.customers.a.com`); unset refuses all |
 | any key from a `docker/<service>/.env`, or any `envSchema` key | secret or variable | no | e.g. `SENTRY_DSN` (secret), `OLLAMA_MODEL` (variable, llama), `OTEL_EXPORTER_OTLP_ENDPOINT` (variable, empty to disable) |
 
 Add required reviewers to the `prod` environment if deploys should wait for approval.

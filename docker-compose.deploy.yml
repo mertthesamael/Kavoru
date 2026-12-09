@@ -29,22 +29,16 @@ services:
       - path: docker/postgres/.env.prod
         required: false
 
-  redis:
-    env_file: !override
-      - docker/redis/.env
-      - path: docker/redis/.env.prod
-        required: false
-
   kafka:
     env_file: !override
       - docker/kafka/.env
       - path: docker/kafka/.env.prod
         required: false
 
-  llama:
+  redis:
     env_file: !override
-      - docker/llama/.env
-      - path: docker/llama/.env.prod
+      - docker/redis/.env
+      - path: docker/redis/.env.prod
         required: false
 
   otel:
@@ -57,4 +51,16 @@ services:
     env_file: !override
       - docker/spotlight/.env
       - path: docker/spotlight/.env.prod
+        required: false
+
+  llama:
+    env_file: !override
+      - docker/llama/.env
+      - path: docker/llama/.env.prod
+        required: false
+
+  caddy:
+    env_file: !override
+      - docker/caddy/.env
+      - path: docker/caddy/.env.prod
         required: false

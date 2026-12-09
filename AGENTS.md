@@ -21,7 +21,7 @@ Production-ready **ElysiaJS** backend template on **Bun**, **TypeScript**, **Pri
 | Observability | OpenTelemetry (`src/infra/telemetry/`) + Sentry (`src/infra/sentry/`) |
 | Integrations | Kafka, Redis, Resend, Llama/Ollama (`src/infra/<name>/`) |
 | Real-time / cron | Elysia `.ws()` · `@elysia/cron` |
-| Container | Docker (`docker-compose.yaml`, `docker/<service>/`) |
+| Container | Docker (`docker-compose.yaml`, `docker/<service>/`), Caddy in front for HTTPS |
 
 ## Commands
 
@@ -155,6 +155,7 @@ Regenerate with `bun run routes:list --markdown` after changing routes.
 | GET | `/healthz` | health | Liveness |
 | GET | `/healthz/error` | health | Throws, to exercise Sentry/OTEL error paths |
 | POST | `/healthz/echo` | health | Echo body |
+| GET | `/healthz/caddy/ask` | caddy | On-demand TLS check (`?domain=`): 200 if in `CADDY_ALLOWED_DOMAINS`, else 403 |
 | POST | `/signin` | signin | Returns JWT |
 | GET | `/protected` | protected | Requires Bearer token |
 | GET | `/kafka/status` | kafka | Enabled flag + last consumed message |

@@ -34,6 +34,7 @@ export const envSchema = t.Object({
   LLAMA_ENABLED: t.Optional(t.String()),
   LLAMA_URL: t.Optional(t.String({ format: "uri" })),
   LLAMA_MODEL: t.String({ default: "llama3.2" }),
+  CADDY_ALLOWED_DOMAINS: t.Optional(t.String()),
 });
 
 const envValidator = getSchemaValidator(envSchema, {
@@ -110,6 +111,14 @@ function resolveResendEnabled(
   if (!apiKey) return false;
   if (raw === "true" || raw === "1") return true;
   return true;
+}
+
+/** Comma-separated hostnames, lower-cased; `*.example.com` allows any subdomain. */
+function parseDomainList(raw: string | undefined) {
+  return (raw ?? "")
+    .split(",")
+    .map((domain) => domain.trim().toLowerCase().replace(/\.$/, ""))
+    .filter(Boolean);
 }
 
 function parseKafkaBrokers(raw: string | undefined, nodeEnv: string) {
@@ -271,6 +280,9 @@ export function loadEnv() {
       enabled: llamaEnabled && Boolean(llamaUrl),
       url: llamaUrl,
       model: env.LLAMA_MODEL,
+    },
+    caddy: {
+      allowedDomains: parseDomainList(env.CADDY_ALLOWED_DOMAINS),
     },
   };
 }

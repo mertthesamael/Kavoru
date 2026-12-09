@@ -1,0 +1,63 @@
+# Reverse proxy and automatic HTTPS in front of the app.
+# docker/caddy is mounted at /etc/caddy (a folder, so edits from git are seen); the
+# deploy reloads Caddy after each release.
+#
+# - DOMAIN (docker/caddy/.env, GitHub variable in production) gets a certificate up front.
+# - Any other hostname pointed at this server gets one on its first request, but only
+#   if the app approves it at /healthz/caddy/ask (see CADDY_ALLOWED_DOMAINS).
+{
+	on_demand_tls {
+		ask http://app:{$KAVORU_PORT:3131}/healthz/caddy/ask
+	}
+}
+
+# Usage: import upstream <host:port>
+(upstream) {
+	# Caddy asks the app directly over the compose network; keep the check off the internet.
+	@ask path /healthz/caddy/*
+	respond @ask 404
+
+	reverse_proxy {args[0]}
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		Permissions-Policy "interest-cohort=()"
+		X-XSS-Protection "1; mode=block"
+		X-Frame-Options "DENY"
+		X-Content-Type-Options "nosniff"
+	}
+}
+
+(access_log) {
+	log {
+		output file /var/log/caddy/access.log
+		format json
+	}
+}
+
+# The app on its own hostname. localhost (the default) uses Caddy's local CA.
+{$DOMAIN:localhost} {
+	import access_log
+
+	handle {
+		import upstream app:{$KAVORU_PORT:3131}
+	}
+}
+
+# Any other hostname approved by the app's /healthz/caddy/ask → the app.
+:443 {
+	tls {
+		on_demand
+	}
+
+	import access_log
+
+	handle {
+		import upstream app:{$KAVORU_PORT:3131}
+	}
+}
+
+:80 {
+	import access_log
+	redir https://{host}{uri} permanent
+}

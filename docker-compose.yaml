@@ -126,6 +126,34 @@ services:
       - app_network
     restart: unless-stopped
 
+  caddy:
+    build:
+      context: docker/caddy
+    ports:
+      - "${CADDY_HTTP_PORT:-80}:80"
+      - "${CADDY_HTTPS_PORT:-443}:443"
+      - "${CADDY_HTTPS_PORT:-443}:443/udp"
+    env_file:
+      - path: docker/caddy/.env
+        required: false
+    environment:
+      KAVORU_PORT: ${PORT:-3131}
+    volumes:
+      # The folder, not the file: git replaces the Caddyfile on update, and a file
+      # mount would keep showing the container the old one.
+      - ./docker/caddy:/etc/caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+      - caddy_logs:/var/log/caddy
+    networks:
+      - app_network
+    depends_on:
+      # Not service_healthy: the app's healthcheck runs every 600s, so the first
+      # "healthy" can come minutes after it is actually serving.
+      app:
+        condition: service_started
+    restart: unless-stopped
+
 networks:
   app_network:
     driver: bridge
@@ -133,3 +161,6 @@ networks:
 volumes:
   postgres_data:
   llama_data:
+  caddy_data:
+  caddy_config:
+  caddy_logs:

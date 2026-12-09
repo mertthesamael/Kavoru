@@ -8,6 +8,8 @@ const infra = {
   llama: { hostname: "llama" },
   otel: {},
   spotlight: {},
+  // Depends on the app, not the other way round: the deploy starts it after the app.
+  caddy: {},
 };
 
 function config(environment: Record<string, string | null> | string[]) {
@@ -82,5 +84,11 @@ describe("resolveDeployServices", () => {
       }),
     ).toEqual(["postgres"]);
     expect(resolveDeployServices({ services: infra })).toEqual([]);
+  });
+
+  it("never starts the reverse proxy before the app", () => {
+    expect(
+      resolveDeployServices(config({ CADDY_ALLOWED_DOMAINS: "example.com", DATABASE_URL: "postgresql://u:p@postgres:5432/db" })),
+    ).toEqual(["postgres"]);
   });
 });
