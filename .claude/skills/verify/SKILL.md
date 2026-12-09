@@ -8,7 +8,7 @@ argument-hint: "[routes or areas to focus on]"
 
 Work out what changed first: `git status` and `git diff --stat`. Then run every step that applies and report each result, including failures, with the relevant output.
 
-1. **Tests:** `bun test`. On a failure, say whether it touches changed code. `__tests__/redis.test.ts` has been seen to flake on a millisecond `timestamp` mismatch; re-run once before treating that as real.
+1. **Tests:** `bun test`. On a failure, say whether it touches changed code. A failure that appears only some of the time is a real bug: the test clock is frozen, so timestamp flakes are gone.
 2. **Types:** `bun run typecheck`. Errors in changed files must be fixed. Name any pre-existing errors elsewhere, but don't fix them unasked.
 3. **Routes:** `bun run routes:list`. Every new or changed route appears, and the endpoint table in AGENTS.md matches.
 4. **Live check** for changed routes:

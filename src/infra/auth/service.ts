@@ -1,17 +1,14 @@
 import * as jose from "jose";
 import { config } from "../../config";
 import { JWT_ALGORITHM, JWT_TTL } from "../../constants/jwt";
-import {
-  InvalidBodyError,
-  NotAuthorizedError,
-} from "../../models/errors/http-error";
+import { NotAuthorizedError } from "../../models/errors/http-error";
 import type { TokenPayload } from "./types";
 
 export abstract class AuthService {
   static async validateToken(
     token: string | undefined,
   ): Promise<TokenPayload | null> {
-    if (!token) throw InvalidBodyError("Token is required");
+    if (!token) throw NotAuthorizedError("Token is required");
 
     try {
       const { payload } = await jose.jwtVerify(

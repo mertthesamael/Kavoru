@@ -1,12 +1,12 @@
 # Scheduled tasks (cron)
 
-Read this when touching `src/schedules/`. Plugin docs: [@elysiajs/cron](https://elysiajs.com/plugins/cron.html).
+Read this when touching `src/schedules/`. Package: `@elysia/cron` (the imports below use that name, not `@elysiajs/cron`). Plugin docs: [elysiajs.com/plugins/cron](https://elysiajs.com/plugins/cron.html).
 
 All cron jobs live in `src/schedules/index.ts` and are mounted on the root app via `.use(schedules)` in `src/server/index.ts`. Each job is its own `.use(cron({ ... }))` on the exported `schedules` instance:
 
 ```typescript
 import Elysia from "elysia";
-import { cron, Patterns } from "@elysiajs/cron";
+import { cron, Patterns } from "@elysia/cron";
 import { SomeService } from "../modules/foo/service";
 
 export const schedules = new Elysia().use(

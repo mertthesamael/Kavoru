@@ -12,7 +12,7 @@ In the test env, Kafka, Redis, Llama, Resend and Sentry are all disabled by `src
 - For POST/PUT/PATCH with JSON bodies, set `Content-Type: application/json`.
 - Prefer testing services in isolation (static methods) when the logic does not need Elysia context.
 - Add tests when changing routes, envelope behaviour, auth flows, CLI scripts or integrations.
-- Envelopes include a `timestamp`; when comparing against `createResponse(...)`, build the expected value from the response you got, or compare fields other than `timestamp`, so the test does not flake on a millisecond boundary.
+- The clock is frozen for the whole run by `__tests__/setup.ts` (preloaded via `bunfig.toml`), so envelope `timestamp`s match and `toEqual(createResponse(...))` is deterministic. Don't use `Date.now()` to measure elapsed time in tests; timers still work normally. To test expiry (JWT `exp`, Redis-style TTLs), move the clock explicitly with `setSystemTime(new Date(...))` inside the test and restore the frozen date afterwards.
 
 ```typescript
 import { describe, expect, it } from "bun:test";
@@ -40,6 +40,8 @@ describe("My Feature", () => {
 | File | Covers |
 | --- | --- |
 | `controller.test.ts` | `/healthz`, 404 envelope, JSON echo |
+| `auth.test.ts` | `/signin` token issue + 422, `/protected` 401s and a valid token |
+| `logger.test.ts` | Error serialization in log meta |
 | `kafka.test.ts`, `redis.test.ts`, `llama.test.ts` | Integration modules while disabled (status + 503 envelopes) |
 | `realtime.test.ts` | `RealtimeService` + `/realtime/stats` |
 | `bun-otlp-exporter.test.ts`, `sentry.test.ts` | Telemetry export shaping, Sentry wiring |

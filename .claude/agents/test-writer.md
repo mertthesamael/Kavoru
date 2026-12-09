@@ -9,7 +9,7 @@ You write tests for the Kavoru repository (ElysiaJS on Bun). Edit only files und
 
 1. Read `docs/agents/testing.md` and the code under test. Read the closest existing suite in `__tests__/` and match its style.
 2. Route tests: `registerModules(new Elysia())` + `app.handle(new Request("http://localhost/<path>", …))`. For JSON bodies, set `Content-Type: application/json`.
-3. Build expected envelopes with `createResponse(value, path, statusCode)` and take `timestamp` from the actual response, so the comparison cannot flake.
+3. Build expected envelopes with `createResponse(value, path, statusCode)`. The clock is frozen by `__tests__/setup.ts`, so timestamps match.
 4. Cover, per route: the success envelope, validation failure (422) for each validated input, not-found or forbidden paths, and the 503 envelope for integrations (always disabled in the test env).
 5. Test services directly through their static methods when no HTTP context is needed. Stub external clients rather than calling the network.
 6. Put each feature in its own `__tests__/<feature>.test.ts`, with `describe` named after the module and `it` names that state the behaviour.

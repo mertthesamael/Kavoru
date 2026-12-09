@@ -41,6 +41,34 @@ function shouldLog(level: LogLevel) {
   return levelPriority[level] >= levelPriority[envLevel];
 }
 
+function serializeError(error: Error, depth = 0): Record<string, unknown> {
+  const plain: Record<string, unknown> = {
+    name: error.name,
+    message: error.message,
+    stack: error.stack,
+  };
+  for (const [key, value] of Object.entries(error)) {
+    plain[key] = value;
+  }
+  if (error.cause !== undefined) {
+    plain.cause =
+      error.cause instanceof Error && depth < 5
+        ? serializeError(error.cause, depth + 1)
+        : error.cause;
+  }
+  return plain;
+}
+
+function stringifyMeta(meta: Record<string, unknown>): string {
+  try {
+    return JSON.stringify(meta, (_key, value) =>
+      value instanceof Error ? serializeError(value) : value,
+    );
+  } catch {
+    return "[unserializable meta]";
+  }
+}
+
 function format(
   level: LogLevel,
   message: string,
@@ -53,9 +81,10 @@ function format(
   if (!meta || Object.keys(meta).length === 0) {
     return base;
   }
+  const serialized = stringifyMeta(meta);
   const suffix = useColor
-    ? `${ansi.dim}${JSON.stringify(meta)}${ansi.reset}`
-    : JSON.stringify(meta);
+    ? `${ansi.dim}${serialized}${ansi.reset}`
+    : serialized;
   return `${base} ${suffix}`;
 }
 

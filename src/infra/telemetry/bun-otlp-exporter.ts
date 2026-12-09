@@ -3,12 +3,15 @@ import { JsonTraceSerializer } from "@opentelemetry/otlp-transformer";
 import { SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import type { ReadableSpan, SpanExporter } from "@opentelemetry/sdk-trace-base";
 
-const GENERIC_SPAN_NAMES = new Set([
-  "Root",
-  "anonymous",
-  "Request",
-  "Handle",
-]);
+/**
+ * Route labels are remembered per trace so spans exported in a later batch of the
+ * same trace still get a readable name. Traces finish within seconds, so only the
+ * most recent ones matter; the cap stops the cache from growing for the life of
+ * the process (it used to keep every trace id ever seen).
+ */
+const MAX_REMEMBERED_TRACES = 1024;
+
+const GENERIC_SPAN_NAMES = new Set(["Root", "anonymous", "Request", "Handle"]);
 
 function httpRouteLabel(span: ReadableSpan): string | undefined {
   const method = span.attributes["http.request.method"];
@@ -107,9 +110,7 @@ function isSentrySpan(span: ReadableSpan): boolean {
   );
 }
 
-function stripRemovedParents(
-  spans: readonly ReadableSpan[],
-): ReadableSpan[] {
+function stripRemovedParents(spans: readonly ReadableSpan[]): ReadableSpan[] {
   const keptIds = new Set(spans.map((span) => span.spanContext().spanId));
 
   return spans.map((span) => {
@@ -155,7 +156,21 @@ export class BunOtlpTraceExporter implements SpanExporter {
   constructor(private readonly url: string) {}
 
   rememberRoute(traceId: string, label: string) {
+    this.routeByTraceId.delete(traceId);
     this.routeByTraceId.set(traceId, label);
+    while (this.routeByTraceId.size > MAX_REMEMBERED_TRACES) {
+      const oldest = this.routeByTraceId.keys().next().value;
+      if (oldest === undefined) break;
+      this.routeByTraceId.delete(oldest);
+    }
+  }
+
+  get rememberedTraceCount() {
+    return this.routeByTraceId.size;
+  }
+
+  hasRememberedTrace(traceId: string) {
+    return this.routeByTraceId.has(traceId);
   }
 
   export(
@@ -167,7 +182,9 @@ export class BunOtlpTraceExporter implements SpanExporter {
       return;
     }
 
-    const elysiaSpans = stripRemovedParents(spans.filter((span) => !isSentrySpan(span)));
+    const elysiaSpans = stripRemovedParents(
+      spans.filter((span) => !isSentrySpan(span)),
+    );
     if (elysiaSpans.length === 0) {
       resultCallback({ code: ExportResultCode.SUCCESS });
       return;
@@ -176,7 +193,7 @@ export class BunOtlpTraceExporter implements SpanExporter {
     for (const span of elysiaSpans) {
       const traceId = span.spanContext().traceId;
       const label = httpRouteLabel(span);
-      if (label) this.routeByTraceId.set(traceId, label);
+      if (label) this.rememberRoute(traceId, label);
     }
 
     const traceRouteLabels = resolveTraceRouteLabels(
@@ -235,6 +252,7 @@ export class BunOtlpTraceExporter implements SpanExporter {
 }
 
 export const __testing = {
+  MAX_REMEMBERED_TRACES,
   httpRouteLabel,
   resolveDisplayName,
   resolveTraceRouteLabels,

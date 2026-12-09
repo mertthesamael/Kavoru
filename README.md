@@ -19,7 +19,7 @@ Default port: **3131**
 | Messaging | Kafka (`kafkajs`) |
 | Email | Resend (`resend`) |
 | Real-time | WebSocket (Bun / uWebSockets) |
-| Scheduled tasks | `@elysiajs/cron` |
+| Scheduled tasks | `@elysia/cron` |
 | Container | Docker + Docker Compose |
 
 ## Quick start
@@ -339,7 +339,7 @@ import { schedules } from "../schedules";
 .use(schedules)
 ```
 
-Jobs use `@elysiajs/cron` with Istanbul/UTC timezones. Keep `run` callbacks thin — delegate to service static methods.
+Jobs use `@elysia/cron` with Istanbul/UTC timezones. Keep `run` callbacks thin — delegate to service static methods.
 
 ---
 

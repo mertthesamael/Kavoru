@@ -1,8 +1,5 @@
 import Elysia from "elysia";
-import {
-  signInSchema,
-  signInResponseSchema,
-} from "../../models/schemas/signin";
+import { signInSchema } from "../../models/schemas/signin";
 import { SignInService } from "./service";
 
 export default new Elysia({
@@ -16,6 +13,5 @@ export default new Elysia({
   },
   {
     body: signInSchema,
-    response: signInResponseSchema,
   },
 );

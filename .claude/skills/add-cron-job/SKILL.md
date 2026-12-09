@@ -1,6 +1,6 @@
 ---
 name: add-cron-job
-description: Add a scheduled/background/recurring job to Kavoru using @elysiajs/cron in src/schedules/index.ts. Use for nightly cleanups, periodic syncs, reminders, digests or any timed task.
+description: Add a scheduled/background/recurring job to Kavoru using @elysia/cron in src/schedules/index.ts. Use for nightly cleanups, periodic syncs, reminders, digests or any timed task.
 argument-hint: <job-name> [schedule and what it does]
 ---
 

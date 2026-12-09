@@ -1,7 +1,39 @@
 import { describe, expect, it } from "bun:test";
 import { SpanKind } from "@opentelemetry/api";
 import type { ReadableSpan } from "@opentelemetry/sdk-trace-base";
-import { __testing } from "../src/infra/telemetry/bun-otlp-exporter";
+import {
+  __testing,
+  BunOtlpTraceExporter,
+} from "../src/infra/telemetry/bun-otlp-exporter";
+
+describe("BunOtlpTraceExporter route cache", () => {
+  it("caps remembered traces and evicts the oldest first", () => {
+    const exporter = new BunOtlpTraceExporter("http://127.0.0.1:9/v1/traces");
+    const max = __testing.MAX_REMEMBERED_TRACES;
+
+    for (let i = 0; i < max * 3; i++) {
+      exporter.rememberRoute(`trace-${i}`, "GET /healthz");
+    }
+
+    expect(exporter.rememberedTraceCount).toBe(max);
+  });
+
+  it("keeps recently refreshed traces when evicting", () => {
+    const exporter = new BunOtlpTraceExporter("http://127.0.0.1:9/v1/traces");
+    const max = __testing.MAX_REMEMBERED_TRACES;
+
+    exporter.rememberRoute("keep-me", "GET /keep");
+    for (let i = 0; i < max - 1; i++) {
+      exporter.rememberRoute(`trace-${i}`, "GET /x");
+    }
+    exporter.rememberRoute("keep-me", "GET /keep"); // refresh → newest
+    exporter.rememberRoute("one-more", "GET /y"); // forces one eviction
+
+    expect(exporter.hasRememberedTrace("keep-me")).toBe(true);
+    expect(exporter.hasRememberedTrace("trace-0")).toBe(false);
+    expect(exporter.rememberedTraceCount).toBe(max);
+  });
+});
 
 function mockSpan(partial: Partial<ReadableSpan> & Pick<ReadableSpan, "name">) {
   return {
@@ -42,7 +74,7 @@ describe("bun-otlp-exporter", () => {
       parentSpanContext: undefined,
     });
 
-    const labels = __testing.resolveTraceRouteLabels([routeSpan, orphan]);
+    const labels = __testing.resolveTraceRouteLabels([routeSpan, orphan], new Map());
     const display = __testing.resolveDisplayName(orphan, labels.get("trace-1"));
 
     expect(display).toBe("GET /help");

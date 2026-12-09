@@ -20,7 +20,7 @@ Production-ready **ElysiaJS** backend template on **Bun**, **TypeScript**, **Pri
 | Auth | JWT (`jose`) + `@elysiajs/bearer` |
 | Observability | OpenTelemetry (`src/infra/telemetry/`) + Sentry (`src/infra/sentry/`) |
 | Integrations | Kafka, Redis, Resend, Llama/Ollama (`src/infra/<name>/`) |
-| Real-time / cron | Elysia `.ws()` · `@elysiajs/cron` |
+| Real-time / cron | Elysia `.ws()` · `@elysia/cron` |
 | Container | Docker (`docker-compose.yaml`, `docker/<service>/`) |
 
 ## Commands
