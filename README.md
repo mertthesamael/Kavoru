@@ -389,6 +389,8 @@ bun run build:docker   # Linux x64 (for Docker)
 ./server               # or bun run start:prod
 ```
 
+**Deploy to a VM:** `.github/workflows/deploy.yml` tests the app, pushes the image to GHCR (`ghcr.io/<owner>/kavoru:<sha>`) and rolls it out over SSH on every push to `master`, with a `/healthz` check and automatic rollback. `docker-compose.deploy.yml` runs that image in production. Each service's defaults stay in its own `docker/<service>/.env`; a secret or variable with the same name on the GitHub `prod` environment (`JWT_SECRET`, `DATABASE_URL`, `POSTGRES_PASSWORD`, ...) overrides it on deploy. Setup (VM, secrets, variables): [docs/agents/deploy.md](docs/agents/deploy.md).
+
 ---
 
 ## Testing

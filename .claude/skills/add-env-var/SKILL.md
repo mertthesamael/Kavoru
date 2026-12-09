@@ -19,4 +19,5 @@ All configuration flows through `src/config/env.ts`; nothing else reads `process
 4. **Docker.** If the in-compose value differs (hostnames such as `redis`, `kafka`), add it to `docker/app/.env`.
 5. **Use it** via `config.env.<group>.<field>` from `src/config`.
 6. **Never** write to or read the real `.env`. Tell the user which line to add to theirs if a value is required.
+   **Production:** values come from the GitHub environment `prod` (secret if sensitive, else variable) with the same name; the deploy writes any `envSchema` key it finds there (`docs/agents/deploy.md`). Tell the user to add it there too if production needs it.
 7. **Verify:** `bun test` (the test env must still parse), then `bun run typecheck`.

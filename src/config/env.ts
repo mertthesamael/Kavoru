@@ -3,7 +3,8 @@ import { AppError } from "../models/errors/app-error";
 
 export type AppConfig = ReturnType<typeof loadEnv>;
 
-const envSchema = t.Object({
+/** Also the allowlist for production env rendered from GitHub (scripts/render-prod-env.ts). */
+export const envSchema = t.Object({
   NODE_ENV: t.Union(
     [t.Literal("development"), t.Literal("test"), t.Literal("production")],
     { default: "development" },

@@ -1,0 +1,60 @@
+# Production override for the VM deploy (.github/workflows/deploy.yml).
+#
+#   APP_IMAGE=ghcr.io/<owner>/kavoru:<sha> \
+#     docker compose -f docker-compose.yaml -f docker-compose.deploy.yml up -d --no-build --no-deps app
+#
+# - app runs the image built in CI (no build, no ./src bind mount).
+# - Every service reads only its own env: docker/<service>/.env (committed defaults),
+#   then docker/<service>/.env.prod, written by the deploy from GitHub secrets and
+#   variables. A GitHub value overrides the default; anything unset keeps it. The
+#   root .env is not used in production.
+# - `!reset` / `!override` need Docker Compose v2.24 or newer.
+# - __tests__/render-prod-env.test.ts checks every docker/<service>/.env is listed here.
+services:
+  app:
+    image: ${APP_IMAGE:?set APP_IMAGE to the image to deploy}
+    build: !reset null
+    volumes: !reset []
+    env_file: !override
+      - docker/app/.env
+      - path: docker/app/.env.prod
+        required: false
+    environment:
+      NODE_ENV: production
+      SENTRY_SPOTLIGHT: "false"
+
+  postgres:
+    env_file: !override
+      - docker/postgres/.env
+      - path: docker/postgres/.env.prod
+        required: false
+
+  redis:
+    env_file: !override
+      - docker/redis/.env
+      - path: docker/redis/.env.prod
+        required: false
+
+  kafka:
+    env_file: !override
+      - docker/kafka/.env
+      - path: docker/kafka/.env.prod
+        required: false
+
+  llama:
+    env_file: !override
+      - docker/llama/.env
+      - path: docker/llama/.env.prod
+        required: false
+
+  otel:
+    env_file: !override
+      - docker/otel/.env
+      - path: docker/otel/.env.prod
+        required: false
+
+  spotlight:
+    env_file: !override
+      - docker/spotlight/.env
+      - path: docker/spotlight/.env.prod
+        required: false

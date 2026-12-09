@@ -1,0 +1,280 @@
+name: Deploy
+
+# Test, build the app image, push it to GHCR, then roll it out on a VM over SSH.
+# Setup (secrets, variables, VM prerequisites): docs/agents/deploy.md.
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - "src/**"
+      - "scripts/**"
+      - "bin/**"
+      - "__tests__/**"
+      - "docker/app/**"
+      - "docker/postgres/**"
+      - "docker/redis/**"
+      - "package.json"
+      - "bun.lock"
+      - "bunfig.toml"
+      - "prisma.config.ts"
+      - "tsconfig.json"
+      - "docker-compose.yaml"
+      - "docker-compose.deploy.yml"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+env:
+  APP_NAME: kavoru
+  APP_PORT: "3131"
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: kavoru
+          POSTGRES_PASSWORD: kavoru
+          POSTGRES_DB: kavoru
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kavoru -d kavoru"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://kavoru:kavoru@localhost:5432/kavoru
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: bunx prisma generate
+
+      - name: Test
+        run: bun test
+
+      - name: Sync schema to CI database
+        run: bunx --bun prisma db push
+
+      - name: Compile production binary
+        run: bun run build:docker
+
+      # Boots the compiled binary the way the container does and waits for
+      # /healthz, so load-time crashes fail here instead of on the VM.
+      - name: Smoke test compiled server
+        env:
+          NODE_ENV: production
+          PORT: ${{ env.APP_PORT }}
+          JWT_SECRET: ci-smoke-test-secret
+        run: |
+          ./server > /tmp/server.log 2>&1 &
+          pid=$!
+          ok=0
+          for _ in $(seq 1 30); do
+            if curl -fsS "http://localhost:${PORT}/healthz" > /tmp/healthz.json; then
+              ok=1
+              break
+            fi
+            if ! kill -0 "$pid" 2>/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          kill "$pid" 2>/dev/null || true
+          cat /tmp/server.log
+          if [ "$ok" != 1 ]; then
+            echo "::error::Compiled server did not answer /healthz"
+            exit 1
+          fi
+          cat /tmp/healthz.json
+
+  build-and-push:
+    runs-on: ubuntu-latest
+    needs: verify
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.image.outputs.name }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set image name
+        id: image
+        run: |
+          owner="$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
+          echo "name=ghcr.io/${owner}/${APP_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/app/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.image.outputs.name }}:${{ github.sha }}
+            ${{ steps.image.outputs.name }}:latest
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          build-args: |
+            PORT=${{ env.APP_PORT }}
+          cache-from: type=gha,scope=${{ env.APP_NAME }}
+          cache-to: type=gha,mode=max,scope=${{ env.APP_NAME }}
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build-and-push
+    environment: prod
+    concurrency:
+      group: vm-deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # Each service's defaults live in docker/<service>/.env. A secret or variable on
+      # the `prod` environment with a name from that file overrides it via
+      # docker/<service>/.env.prod. The bundle is masked; only key names are printed.
+      - name: Render production env overrides
+        env:
+          PROD_VARS: ${{ toJSON(vars) }}
+          PROD_SECRETS: ${{ toJSON(secrets) }}
+        run: |
+          out="$RUNNER_TEMP/prod-env"
+          rm -rf "$out" && mkdir -p "$out"
+          bun scripts/render-prod-env.ts "$out"
+          bundle="$(tar -czf - -C "$out" . | base64 -w0)"
+          echo "::add-mask::$bundle"
+          echo "PROD_ENV_BUNDLE=$bundle" >> "$GITHUB_ENV"
+          rm -rf "$out"
+
+      - name: Deploy to VM
+        uses: appleboy/ssh-action@v1
+        env:
+          IMAGE: ${{ needs.build-and-push.outputs.image }}:${{ github.sha }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/kavoru' }}
+          # Optional override; empty means "detect from the app's config".
+          DEPLOY_SERVICES: ${{ vars.DEPLOY_SERVICES }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
+          BRANCH: ${{ github.ref_name }}
+          GH_ACTOR: ${{ github.actor }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          host: ${{ secrets.VM_HOST }}
+          port: ${{ secrets.VM_PORT || 22 }}
+          username: ${{ secrets.VM_USER }}
+          # Prefer an SSH key; VM_PASSWORD is only used when no key is set.
+          key: ${{ secrets.VM_SSH_KEY }}
+          password: ${{ secrets.VM_PASSWORD }}
+          envs: IMAGE,DEPLOY_PATH,DEPLOY_SERVICES,REPO_URL,BRANCH,GH_ACTOR,GH_TOKEN,PROD_ENV_BUNDLE
+          script: |
+            set -eu
+            cd "$DEPLOY_PATH"
+
+            # The VM has no GitHub credentials: fetch with this run's short-lived token.
+            # Fails if tracked files were edited on the VM; resolve those there and re-run.
+            git -c credential.helper= fetch --quiet \
+              "https://x-access-token:${GH_TOKEN}@${REPO_URL#https://}" "$BRANCH"
+            git merge --ff-only FETCH_HEAD
+
+            # GitHub overrides for each service's committed docker/<service>/.env.
+            # Replace last deploy's set so a value removed from GitHub falls back to the default.
+            rm -f docker/*/.env.prod
+            ( umask 077 && printf '%s' "$PROD_ENV_BUNDLE" | base64 -d | tar -xzf - --no-same-owner )
+            ls docker/*/.env.prod 2>/dev/null | sed 's/^/GitHub overrides: /' || true
+
+            echo "$GH_TOKEN" | docker login ghcr.io -u "$GH_ACTOR" --password-stdin
+            docker pull "$IMAGE"
+            docker logout ghcr.io
+
+            # docker-compose.deploy.yml requires APP_IMAGE for every command, not just `up`.
+            export APP_IMAGE="$IMAGE"
+            compose() {
+              docker compose -f docker-compose.yaml -f docker-compose.deploy.yml "$@"
+            }
+
+            # Infra the app needs; the app itself is recreated alone with --no-deps.
+            # Detected from the app's merged env (which hosts its URLs point at),
+            # using Bun from the image just pulled. DEPLOY_SERVICES overrides it.
+            services="${DEPLOY_SERVICES:-}"
+            if [ -z "$services" ]; then
+              services="$(compose config --format json \
+                | docker run --rm -i --entrypoint bun "$IMAGE" scripts/deploy-services.ts)"
+            fi
+            if [ -n "$services" ]; then
+              echo "Starting infra: $services"
+              # shellcheck disable=SC2086
+              compose up -d --wait $services
+            else
+              echo "No infra services needed"
+            fi
+
+            previous="$(docker inspect --format '{{.Config.Image}}' "$(compose ps -q app 2>/dev/null)" 2>/dev/null || true)"
+
+            healthy() {
+              for _ in $(seq 1 30); do
+                if compose exec -T app sh -c 'curl -fsS "http://localhost:${PORT:-3131}/healthz"' > /dev/null 2>&1; then
+                  return 0
+                fi
+                sleep 2
+              done
+              return 1
+            }
+
+            compose up -d --no-build --force-recreate --no-deps app
+
+            if healthy; then
+              echo "Deployed $IMAGE"
+              docker image prune -f
+              exit 0
+            fi
+
+            echo "New release failed /healthz. Recent logs:"
+            compose logs --tail 100 app || true
+            if [ -n "$previous" ] && [ "$previous" != "$IMAGE" ]; then
+              echo "Rolling back to $previous"
+              APP_IMAGE="$previous" compose up -d --no-build --force-recreate --no-deps app
+            fi
+            exit 1

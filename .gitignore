@@ -45,6 +45,9 @@ package-lock.json
 
 /.env
 
+# production overrides written on the VM by the deploy workflow (from GitHub)
+docker/*/.env.prod
+
 # generated prisma client (recreated by prisma generate)
 /src/infra/prisma/generated
 

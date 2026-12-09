@@ -42,6 +42,7 @@ describe("My Feature", () => {
 | `controller.test.ts` | `/healthz`, 404 envelope, JSON echo |
 | `auth.test.ts` | `/signin` token issue + 422, `/protected` 401s and a valid token |
 | `logger.test.ts` | Error serialization in log meta |
+| `deploy-services.test.ts` | Which compose services the VM deploy starts (`scripts/deploy-services.ts`) |
 | `kafka.test.ts`, `redis.test.ts`, `llama.test.ts` | Integration modules while disabled (status + 503 envelopes) |
 | `realtime.test.ts` | `RealtimeService` + `/realtime/stats` |
 | `bun-otlp-exporter.test.ts`, `sentry.test.ts` | Telemetry export shaping, Sentry wiring |

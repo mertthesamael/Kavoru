@@ -19,7 +19,7 @@ docker/
 └── spotlight/               # pins ghcr.io/getsentry/spotlight:latest
 ```
 
-**Env layering for `app`:** root `.env` (optional, copy from `.env.example`) → `docker/app/.env` (non-secret overrides such as `DATABASE_URL=postgresql://…@postgres:5432/…`, `KAFKA_BROKERS=kafka:9092`, `REDIS_URL=redis://redis:6379`, `REDIS_USERNAME` / `REDIS_PASSWORD`, `OTEL_EXPORTER_OTLP_ENDPOINT=http://otel:4318/v1/traces`, `SENTRY_SPOTLIGHT=http://spotlight:8969/stream`). Compose starts without a root `.env` (`required: false`). Files under `docker/<service>/` are infra config — safe to commit.
+**Env layering for `app`:** root `.env` (optional, copy from `.env.example`) → `docker/app/.env` (non-secret overrides such as `DATABASE_URL=postgresql://…@postgres:5432/…`, `KAFKA_BROKERS=kafka:9092`, `REDIS_URL=redis://redis:6379`, `REDIS_USERNAME` / `REDIS_PASSWORD`, `OTEL_EXPORTER_OTLP_ENDPOINT=http://otel:4318/v1/traces`, `SENTRY_SPOTLIGHT=http://spotlight:8969/stream`). Compose starts without a root `.env` (`required: false`). Files under `docker/<service>/` are infra config — safe to commit. In production each service reads only its `docker/<service>/.env` plus GitHub overrides in `docker/<service>/.env.prod` (no root `.env`); see [deploy.md](deploy.md).
 
 | Service | Host port | In-compose URL (from `app`) |
 | --- | --- | --- |

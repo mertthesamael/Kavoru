@@ -99,7 +99,7 @@ export default new Elysia({ name: "users", prefix: "/users", tags: ["Users"] })
 
 **Middleware** — named plugins (`new Elysia({ name })`), `.as("scoped")` for request-scoped ones. **Auth** — protected routes `.use(authMiddleware)` and read `{ user }`; token checks live in `src/infra/auth/service.ts`.
 
-**Environment variables** — only through `src/config/env.ts`: extend `envSchema`, map into the returned config, update `.env.example`. Use `format: "uri"` (not `"url"`) for endpoint values with paths. Never read `process.env` / `Bun.env` elsewhere (exception: `prisma.config.ts`).
+**Environment variables** — only through `src/config/env.ts`: extend `envSchema`, map into the returned config, update `.env.example`. Production values are secrets/variables of the same name on the GitHub `prod` environment ([deploy guide](docs/agents/deploy.md)). Use `format: "uri"` (not `"url"`) for endpoint values with paths. Never read `process.env` / `Bun.env` elsewhere (exception: `prisma.config.ts`).
 
 **Logging** — `logger` from `src/common/logger.ts`; no `console.log` in `src/`.
 
@@ -110,6 +110,7 @@ export default new Elysia({ name: "users", prefix: "/users", tags: ["Users"] })
 | Read before touching | Guide |
 | --- | --- |
 | `docker-compose.yaml`, `docker/` | [docs/agents/docker.md](docs/agents/docker.md) |
+| `.github/workflows/`, `docker-compose.deploy.yml`, production deploys | [docs/agents/deploy.md](docs/agents/deploy.md) |
 | `src/infra/telemetry/`, `src/infra/sentry/`, logger, plugin order | [docs/agents/observability.md](docs/agents/observability.md) |
 | `src/infra/{kafka,redis,resend,llama}/`, a new external service | [docs/agents/integrations.md](docs/agents/integrations.md) |
 | `.ws()` routes, `src/modules/realtime/` | [docs/agents/websocket.md](docs/agents/websocket.md) |
