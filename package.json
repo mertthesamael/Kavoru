@@ -6,6 +6,8 @@
   },
   "scripts": {
     "test": "bun test",
+    "typecheck": "tsc --noEmit -p .",
+    "routes:list": "bun run scripts/list-routes.ts",
     "build": "bun build --compile --env=disable --minify-whitespace --minify-syntax --target bun --outfile server ./src/index.ts",
     "start": "bunx prisma generate && bun run src/index.ts",
     "start:prod": "./server",
@@ -40,7 +42,8 @@
   },
   "devDependencies": {
     "bun-types": "latest",
-    "prisma": "^7.8.0"
+    "prisma": "^7.8.0",
+    "typescript": "^7.0.2"
   },
   "author": "https://github.com/mertthesamael",
   "license": "MIT",

@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(bun test *)",
+      "Bash(bun run test *)",
+      "Bash(bun run typecheck *)",
+      "Bash(bun run routes:list *)",
+      "Bash(bun run routes:registry *)",
+      "Bash(bunx tsc --noEmit *)",
+      "Bash(bunx prisma generate *)",
+      "Bash(bunx prisma validate *)",
+      "Bash(bunx prisma format *)",
+      "Bash(./kavoru module *)",
+      "Bash(./kavoru repository *)",
+      "Bash(./kavoru --help *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(docker compose ps *)",
+      "Bash(docker compose logs *)"
+    ],
+    "ask": [
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(bunx --bun prisma db push *)",
+      "Bash(bunx --bun prisma migrate *)",
+      "Bash(bunx prisma migrate *)",
+      "Bash(docker compose down *)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./.env.*.local)",
+      "Read(./.env.production)",
+      "Read(./.env.development)",
+      "Edit(./.env)",
+      "Edit(./.env.local)",
+      "Edit(./src/infra/prisma/generated/**)",
+      "Bash(npm *)",
+      "Bash(npx *)",
+      "Bash(yarn *)",
+      "Bash(pnpm *)",
+      "Bash(bunx prisma migrate reset *)",
+      "Bash(bunx --bun prisma migrate reset *)",
+      "Bash(git push --force *)",
+      "Bash(docker compose down -v *)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.ts\"", "timeout": 15 }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          { "type": "command", "command": "bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-files.ts\"", "timeout": 10 }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          { "type": "command", "command": "bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/after-edit.ts\"", "timeout": 200 }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-verify.ts\"", "timeout": 400 }
+        ]
+      }
+    ]
+  }
+}
